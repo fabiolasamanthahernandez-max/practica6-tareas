@@ -1,0 +1,597 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Gestor de Tareas</title>
+  <link href="https://fonts.googleapis.com/css2?family=Space+Mono:wght@400;700&family=DM+Sans:wght@300;400;500;600&display=swap" rel="stylesheet">
+  <style>
+    :root {
+      --bg: #0f0f11;
+      --surface: #1a1a1f;
+      --surface2: #242429;
+      --accent: #c8f135;
+      --accent2: #7c3aed;
+      --text: #f0f0f0;
+      --text-muted: #888;
+      --border: #2e2e35;
+      --danger: #ff4757;
+      --pending: #ffa502;
+      --done: #c8f135;
+      --radius: 12px;
+    }
+
+    * { box-sizing: border-box; margin: 0; padding: 0; }
+
+    body {
+      background: var(--bg);
+      color: var(--text);
+      font-family: 'DM Sans', sans-serif;
+      min-height: 100vh;
+      padding: 40px 20px;
+    }
+
+    .container {
+      max-width: 720px;
+      margin: 0 auto;
+    }
+
+    /* Header */
+    header {
+      margin-bottom: 40px;
+    }
+
+    .header-tag {
+      font-family: 'Space Mono', monospace;
+      font-size: 11px;
+      color: var(--accent);
+      letter-spacing: 3px;
+      text-transform: uppercase;
+      margin-bottom: 8px;
+    }
+
+    h1 {
+      font-family: 'Space Mono', monospace;
+      font-size: 2.2rem;
+      font-weight: 700;
+      line-height: 1.1;
+      color: var(--text);
+    }
+
+    h1 span {
+      color: var(--accent);
+    }
+
+    .subtitle {
+      color: var(--text-muted);
+      margin-top: 8px;
+      font-size: 0.95rem;
+    }
+
+    /* Stats bar */
+    .stats {
+      display: flex;
+      gap: 16px;
+      margin-bottom: 32px;
+      flex-wrap: wrap;
+    }
+
+    .stat-card {
+      background: var(--surface);
+      border: 1px solid var(--border);
+      border-radius: var(--radius);
+      padding: 14px 20px;
+      flex: 1;
+      min-width: 100px;
+    }
+
+    .stat-num {
+      font-family: 'Space Mono', monospace;
+      font-size: 1.8rem;
+      font-weight: 700;
+      color: var(--accent);
+    }
+
+    .stat-label {
+      font-size: 0.78rem;
+      color: var(--text-muted);
+      margin-top: 2px;
+      text-transform: uppercase;
+      letter-spacing: 1px;
+    }
+
+    /* Form */
+    .form-card {
+      background: var(--surface);
+      border: 1px solid var(--border);
+      border-radius: var(--radius);
+      padding: 24px;
+      margin-bottom: 32px;
+    }
+
+    .form-title {
+      font-family: 'Space Mono', monospace;
+      font-size: 0.85rem;
+      color: var(--accent);
+      letter-spacing: 2px;
+      text-transform: uppercase;
+      margin-bottom: 16px;
+    }
+
+    .form-grid {
+      display: grid;
+      grid-template-columns: 1fr 1fr;
+      gap: 12px;
+      margin-bottom: 12px;
+    }
+
+    @media (max-width: 500px) {
+      .form-grid { grid-template-columns: 1fr; }
+    }
+
+    input, textarea {
+      background: var(--surface2);
+      border: 1px solid var(--border);
+      border-radius: 8px;
+      color: var(--text);
+      font-family: 'DM Sans', sans-serif;
+      font-size: 0.95rem;
+      padding: 12px 14px;
+      width: 100%;
+      transition: border-color 0.2s;
+      outline: none;
+    }
+
+    input:focus, textarea:focus {
+      border-color: var(--accent);
+    }
+
+    input::placeholder, textarea::placeholder {
+      color: var(--text-muted);
+    }
+
+    textarea {
+      resize: vertical;
+      min-height: 80px;
+      grid-column: 1 / -1;
+    }
+
+    .btn {
+      background: var(--accent);
+      color: #0f0f11;
+      border: none;
+      border-radius: 8px;
+      cursor: pointer;
+      font-family: 'Space Mono', monospace;
+      font-size: 0.85rem;
+      font-weight: 700;
+      letter-spacing: 1px;
+      padding: 12px 24px;
+      transition: opacity 0.2s, transform 0.1s;
+      width: 100%;
+    }
+
+    .btn:hover { opacity: 0.85; }
+    .btn:active { transform: scale(0.98); }
+    .btn:disabled { opacity: 0.4; cursor: not-allowed; }
+
+    /* Filter bar */
+    .filter-bar {
+      display: flex;
+      gap: 8px;
+      margin-bottom: 20px;
+      flex-wrap: wrap;
+    }
+
+    .filter-btn {
+      background: var(--surface);
+      border: 1px solid var(--border);
+      border-radius: 20px;
+      color: var(--text-muted);
+      cursor: pointer;
+      font-family: 'DM Sans', sans-serif;
+      font-size: 0.85rem;
+      padding: 6px 16px;
+      transition: all 0.2s;
+    }
+
+    .filter-btn.active {
+      background: var(--accent);
+      border-color: var(--accent);
+      color: #0f0f11;
+      font-weight: 600;
+    }
+
+    /* Task list */
+    .section-label {
+      font-family: 'Space Mono', monospace;
+      font-size: 0.8rem;
+      color: var(--text-muted);
+      letter-spacing: 2px;
+      text-transform: uppercase;
+      margin-bottom: 12px;
+    }
+
+    #lista {
+      display: flex;
+      flex-direction: column;
+      gap: 10px;
+    }
+
+    .task-item {
+      background: var(--surface);
+      border: 1px solid var(--border);
+      border-radius: var(--radius);
+      padding: 16px 20px;
+      display: flex;
+      align-items: flex-start;
+      gap: 14px;
+      transition: border-color 0.2s, transform 0.15s;
+      animation: slideIn 0.3s ease;
+    }
+
+    @keyframes slideIn {
+      from { opacity: 0; transform: translateY(-8px); }
+      to { opacity: 1; transform: translateY(0); }
+    }
+
+    .task-item:hover {
+      border-color: #3e3e45;
+      transform: translateX(2px);
+    }
+
+    .task-item.completada {
+      opacity: 0.55;
+      border-color: var(--done);
+    }
+
+    .task-check {
+      width: 22px;
+      height: 22px;
+      border-radius: 50%;
+      border: 2px solid var(--border);
+      cursor: pointer;
+      flex-shrink: 0;
+      margin-top: 2px;
+      transition: all 0.2s;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      font-size: 12px;
+    }
+
+    .task-item.completada .task-check {
+      background: var(--done);
+      border-color: var(--done);
+      color: #0f0f11;
+    }
+
+    .task-check:hover {
+      border-color: var(--accent);
+    }
+
+    .task-body { flex: 1; }
+
+    .task-nombre {
+      font-weight: 600;
+      font-size: 1rem;
+      margin-bottom: 4px;
+    }
+
+    .task-item.completada .task-nombre {
+      text-decoration: line-through;
+      color: var(--text-muted);
+    }
+
+    .task-desc {
+      font-size: 0.85rem;
+      color: var(--text-muted);
+      margin-bottom: 8px;
+      line-height: 1.5;
+    }
+
+    .task-badge {
+      display: inline-block;
+      border-radius: 4px;
+      font-size: 0.72rem;
+      font-family: 'Space Mono', monospace;
+      letter-spacing: 1px;
+      padding: 2px 8px;
+      text-transform: uppercase;
+    }
+
+    .badge-pendiente {
+      background: rgba(255, 165, 2, 0.15);
+      color: var(--pending);
+      border: 1px solid rgba(255, 165, 2, 0.3);
+    }
+
+    .badge-completado {
+      background: rgba(200, 241, 53, 0.12);
+      color: var(--done);
+      border: 1px solid rgba(200, 241, 53, 0.25);
+    }
+
+    /* Loading & empty states */
+    .loading {
+      text-align: center;
+      padding: 40px;
+      color: var(--text-muted);
+      font-family: 'Space Mono', monospace;
+      font-size: 0.85rem;
+    }
+
+    .loading-dot {
+      display: inline-block;
+      animation: blink 1s infinite;
+    }
+    .loading-dot:nth-child(2) { animation-delay: 0.2s; }
+    .loading-dot:nth-child(3) { animation-delay: 0.4s; }
+
+    @keyframes blink {
+      0%, 100% { opacity: 1; }
+      50% { opacity: 0; }
+    }
+
+    .empty {
+      text-align: center;
+      padding: 48px 20px;
+      color: var(--text-muted);
+    }
+
+    .empty-icon { font-size: 2.5rem; margin-bottom: 12px; }
+    .empty-text { font-size: 0.9rem; }
+
+    /* Toast */
+    .toast {
+      position: fixed;
+      bottom: 24px;
+      right: 24px;
+      background: var(--surface2);
+      border: 1px solid var(--accent);
+      border-radius: 10px;
+      color: var(--text);
+      font-size: 0.88rem;
+      padding: 12px 20px;
+      transform: translateY(80px);
+      opacity: 0;
+      transition: all 0.3s;
+      z-index: 1000;
+      max-width: 280px;
+    }
+
+    .toast.show {
+      transform: translateY(0);
+      opacity: 1;
+    }
+
+    .toast.error {
+      border-color: var(--danger);
+    }
+  </style>
+</head>
+<body>
+  <div class="container">
+
+    <header>
+      <div class="header-tag">// Práctica 6 — Thunkable</div>
+      <h1>Gestor de <span>Tareas</span></h1>
+      <p class="subtitle">Conectado a Airtable · API REST</p>
+    </header>
+
+    <!-- Stats -->
+    <div class="stats">
+      <div class="stat-card">
+        <div class="stat-num" id="stat-total">—</div>
+        <div class="stat-label">Total</div>
+      </div>
+      <div class="stat-card">
+        <div class="stat-num" id="stat-pendientes" style="color: var(--pending)">—</div>
+        <div class="stat-label">Pendientes</div>
+      </div>
+      <div class="stat-card">
+        <div class="stat-num" id="stat-completadas">—</div>
+        <div class="stat-label">Completadas</div>
+      </div>
+    </div>
+
+    <!-- Formulario -->
+    <div class="form-card">
+      <div class="form-title">+ Nueva tarea</div>
+      <div class="form-grid">
+        <input type="text" id="nombre" placeholder="Nombre de la tarea" />
+        <input type="text" id="fecha" placeholder="Fecha (opcional)" />
+        <textarea id="desc" placeholder="Descripción (opcional)"></textarea>
+      </div>
+      <button class="btn" onclick="agregarTarea()" id="btn-agregar">AGREGAR TAREA</button>
+    </div>
+
+    <!-- Filtros -->
+    <div class="filter-bar">
+      <button class="filter-btn active" onclick="filtrar('todas', this)">Todas</button>
+      <button class="filter-btn" onclick="filtrar('Pendiente', this)">Pendientes</button>
+      <button class="filter-btn" onclick="filtrar('Completado', this)">Completadas</button>
+    </div>
+
+    <div class="section-label">Lista de tareas</div>
+
+    <!-- Lista -->
+    <div id="lista">
+      <div class="loading">
+        Cargando<span class="loading-dot">.</span><span class="loading-dot">.</span><span class="loading-dot">.</span>
+      </div>
+    </div>
+
+  </div>
+
+  <!-- Toast -->
+  <div class="toast" id="toast"></div>
+
+  <script>
+    const API_KEY = "patLOJpcXLCXlz556.547085e3d67a9fc32318e17915ca20c0f19c107d7c3e5844faba7564252fe144";
+    const BASE_ID = "appklbWISiTIW8Slg";
+    const TABLA  = "Tareas";
+    const URL    = `https://api.airtable.com/v0/${BASE_ID}/${TABLA}`;
+
+    let todasLasTareas = [];
+    let filtroActual = "todas";
+
+    // ─── Toast ────────────────────────────────────────────────────────────────
+    function mostrarToast(msg, error = false) {
+      const t = document.getElementById("toast");
+      t.textContent = msg;
+      t.className = "toast show" + (error ? " error" : "");
+      setTimeout(() => t.className = "toast", 3000);
+    }
+
+    // ─── Actualizar estadísticas ───────────────────────────────────────────────
+    function actualizarStats(tareas) {
+      const total       = tareas.length;
+      const completadas = tareas.filter(t => t.fields.Estado === "Completado").length;
+      const pendientes  = total - completadas;
+      document.getElementById("stat-total").textContent       = total;
+      document.getElementById("stat-pendientes").textContent  = pendientes;
+      document.getElementById("stat-completadas").textContent = completadas;
+    }
+
+    // ─── Renderizar lista ─────────────────────────────────────────────────────
+    function renderizar(tareas) {
+      const lista = document.getElementById("lista");
+
+      const filtradas = filtroActual === "todas"
+        ? tareas
+        : tareas.filter(t => t.fields.Estado === filtroActual);
+
+      if (filtradas.length === 0) {
+        lista.innerHTML = `
+          <div class="empty">
+            <div class="empty-icon">📭</div>
+            <div class="empty-text">No hay tareas en esta categoría</div>
+          </div>`;
+        return;
+      }
+
+      lista.innerHTML = filtradas.map(tarea => {
+        const completada = tarea.fields.Estado === "Completado";
+        return `
+          <div class="task-item ${completada ? 'completada' : ''}" id="task-${tarea.id}">
+            <div class="task-check" onclick="completarTarea('${tarea.id}', ${completada})">
+              ${completada ? '✓' : ''}
+            </div>
+            <div class="task-body">
+              <div class="task-nombre">${tarea.fields.Nombre || 'Sin nombre'}</div>
+              ${tarea.fields.Descripcion ? `<div class="task-desc">${tarea.fields.Descripcion}</div>` : ''}
+              <span class="task-badge ${completada ? 'badge-completado' : 'badge-pendiente'}">
+                ${completada ? 'Completado' : 'Pendiente'}
+              </span>
+              ${tarea.fields.Fecha ? `<span style="margin-left:8px; font-size:0.75rem; color:var(--text-muted)">${tarea.fields.Fecha}</span>` : ''}
+            </div>
+          </div>`;
+      }).join('');
+    }
+
+    // ─── Filtrar ──────────────────────────────────────────────────────────────
+    function filtrar(estado, btn) {
+      filtroActual = estado;
+      document.querySelectorAll('.filter-btn').forEach(b => b.classList.remove('active'));
+      btn.classList.add('active');
+      renderizar(todasLasTareas);
+    }
+
+    // ─── GET — Obtener tareas ─────────────────────────────────────────────────
+    async function obtenerTareas() {
+      try {
+        const res  = await fetch(URL, {
+          headers: { Authorization: `Bearer ${API_KEY}` }
+        });
+        const data = await res.json();
+
+        if (!res.ok) throw new Error(data.error?.message || "Error al obtener tareas");
+
+        todasLasTareas = data.records || [];
+        actualizarStats(todasLasTareas);
+        renderizar(todasLasTareas);
+      } catch (err) {
+        document.getElementById("lista").innerHTML = `
+          <div class="empty">
+            <div class="empty-icon">⚠️</div>
+            <div class="empty-text">${err.message}</div>
+          </div>`;
+        mostrarToast("Error al cargar tareas", true);
+      }
+    }
+
+    // ─── POST — Agregar tarea ─────────────────────────────────────────────────
+    async function agregarTarea() {
+      const nombre = document.getElementById("nombre").value.trim();
+      const desc   = document.getElementById("desc").value.trim();
+      const fecha  = document.getElementById("fecha").value.trim();
+
+      if (!nombre) {
+        mostrarToast("Escribe un nombre para la tarea", true);
+        return;
+      }
+
+      const btn = document.getElementById("btn-agregar");
+      btn.disabled = true;
+      btn.textContent = "GUARDANDO...";
+
+      try {
+        const body = { fields: { Nombre: nombre, Estado: "Pendiente" } };
+        if (desc)  body.fields.Descripcion = desc;
+        if (fecha) body.fields.Fecha = fecha;
+
+        const res  = await fetch(URL, {
+          method:  "POST",
+          headers: {
+            Authorization:  `Bearer ${API_KEY}`,
+            "Content-Type": "application/json"
+          },
+          body: JSON.stringify(body)
+        });
+        const data = await res.json();
+
+        if (!res.ok) throw new Error(data.error?.message || "Error al agregar");
+
+        document.getElementById("nombre").value = "";
+        document.getElementById("desc").value   = "";
+        document.getElementById("fecha").value  = "";
+        mostrarToast("✓ Tarea agregada");
+        await obtenerTareas();
+      } catch (err) {
+        mostrarToast(err.message, true);
+      } finally {
+        btn.disabled = false;
+        btn.textContent = "AGREGAR TAREA";
+      }
+    }
+
+    // ─── PATCH — Completar tarea ──────────────────────────────────────────────
+    async function completarTarea(id, estaCompletada) {
+      const nuevoEstado = estaCompletada ? "Pendiente" : "Completado";
+
+      try {
+        const res  = await fetch(`${URL}/${id}`, {
+          method:  "PATCH",
+          headers: {
+            Authorization:  `Bearer ${API_KEY}`,
+            "Content-Type": "application/json"
+          },
+          body: JSON.stringify({ fields: { Estado: nuevoEstado } })
+        });
+        const data = await res.json();
+
+        if (!res.ok) throw new Error(data.error?.message || "Error al actualizar");
+
+        mostrarToast(nuevoEstado === "Completado" ? "✓ Tarea completada" : "↩ Tarea reactivada");
+        await obtenerTareas();
+      } catch (err) {
+        mostrarToast(err.message, true);
+      }
+    }
+
+    // ─── Iniciar ──────────────────────────────────────────────────────────────
+    obtenerTareas();
+  </script>
+</body>
+</html>
